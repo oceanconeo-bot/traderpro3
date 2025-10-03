@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CryptoTrade Pro - Plataforma de Comercio e Inversión</title>
+    <script src="https://cdn.jsdelivr.net/npm/react@18.0.0/umd/react.development.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18.0.0/umd/react-dom.development.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css"></link>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f111a;
+            color: white;
+        }
+        .crypto-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .bitcoin-card {
+            background: linear-gradient(135deg, #f7931a 0%, #ffbe0b 100%);
+        }
+        .ethereum-card {
+            background: linear-gradient(135deg, #627eea 0%, #8b5cf6 100%);
+        }
+        .chart-container {
+            height: 120px;
+            background: linear-gradient(to top, rgba(255,255,255,0.1) 0%, transparent 100%);
+            position: relative;
+            overflow: hidden;
+            margin-top: 1rem;
+            margin-bottom: 1rem;
+        }
+        .chart-line {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 70%;
+            background-repeat: no-repeat;
+            background-position: bottom;
+            background-size: 100% 100%;
+        }
+        .login-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .login-form {
+            background: #1a1f33;
+            padding: 2rem;
+            border-radius: 10px;
+            width: 400px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        // Componente para gráficos simples
+        const SimpleChart = ({ data, color }) => {
+            const pathData = data.map((point, index) => 
+                `${index * (100 / (data.length - 1))},${100 - point}`
+            ).join(' L ');
+            
+            return (
+                <svg viewBox="0 0 100 100" className="w-full h-full">
+                    <path 
+                        d={`M 0,${100 - data[0]} ${pathData}`} 
+                        fill="none" 
+                        stroke={color} 
+                        strokeWidth="2"
+                    />
+                    {[...Array(data.length)].map((_, i) => (
+                        <circle 
+                            key={i}
+                            cx={i * (100 / (data.length - 1))}
+                            cy={100 - data[i]}
+                            r="1.5"
+                            fill={color}
+                        />
+                    ))}
+                </svg>
+            );
+        };
+
+        // Componente de tarjeta de criptomoneda
+        const CryptoCard = ({ title, symbol, price, change, chartData, chartColor, bgColor }) => {
+            const isPositive = !change.includes('-');
+            
+            return (
+                <div className={`${bgColor} rounded-xl p-6 shadow-lg`}>
+                    <div className="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 className="text-xl font-bold">{title} ({symbol})</h3>
+                            <p className="text-sm opacity-90">Precio actual</p>
+                        </div>
+                        <div className="text-right">
+                            <p className="text-2xl font-bold">${price}</p>
+                            <p className={`text-sm ${isPositive ? 'text-green-400' : 'text-red-400'}`}>
+                                {change}
+                            </p>
+                        </div>
+                    </div>
+                    <div className="chart-container rounded-lg">
+                        <SimpleChart data={chartData} color={chartColor} />
+                    </div>
+                    <div className="flex space-x-2 mt-4">
+                        <button className="flex-1 bg-white bg-opacity-20 hover:bg-opacity-30 py-2 rounded-lg transition-all">
+                            Comprar
+                        </button>
+                        <button className="flex-1 bg-red-500 bg-opacity-20 hover:bg-opacity-30 py-2 rounded-lg transition-all">
+                            Vender
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        // Componente de inversión
+        const InvestmentOption = ({ title, description, apy, riskLevel, features }) => {
+            return (
+                <div className="bg-[#1a1f33] rounded-xl p-6">
+                    <div className="flex justify-between items-center mb-4">
+                        <h2 className="text-xl font-semibold">{title}</h2>
+                        <span className="text-sm text-gray-400">{riskLevel}</span>
+                    </div>
+                    <p className="text-gray-400 mb-4">{description}</p>
+                    
+                    <div className="space-y-3 mb-4">
+                        {features.map((feature, index) => (
+                            <div key={index} className="flex justify-between items-center">
+                                <span>{feature.name}</span>
+                                <span className="text-green-400">APY: {feature.apy}</span>
+                            </div>
+                        ))}
+                    </div>
+                    
+                    <button className="w-full bg-blue-600 hover:bg-blue-700 py-3 rounded-lg font-medium transition-colors">
+                        Empezar {title.toLowerCase()}
+                    </button>
+                </div>
+            );
+        };
+
+        // Componente de noticia
+        const NewsItem = ({ title, time, borderColor }) => {
+            return (
+                <div className={`border-l-4 ${borderColor} pl-4 mb-4 last:mb-0`}>
+                    <h3 className="font-medium">{title}</h3>
+                    <p className="text-gray-400 text-sm mt-1">{time}</p>
+                </div>
+            );
+        };
+
+        // Componente de inicio de sesión
+        const LoginForm = ({ onClose }) => {
+            const [username, setUsername] = useState('');
+            const [password, setPassword] = useState('');
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (username === 'admin' && password === 'SecurePass2023!') {
+                    alert('¡Bienvenido, Administrador!');
+                    onClose();
+                } else {
+                    alert('Credenciales incorrectas');
+                }
+            };
+
+            return (
+                <div className="login-overlay">
+                    <div className="login-form">
+                        <h2 className="text-2xl font-bold mb-6 text-center">Acceso Administrativo</h2>
+                        <form onSubmit={handleSubmit}>
+                            <div className="mb-4">
+                                <label className="block text-sm font-medium mb-2">Usuario</label>
+                                <input 
+                                    type="text" 
+                                    value={username}
+                                    onChange={(e) => setUsername(e.target.value)}
+                                    className="w-full bg-[#1e2139] border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-blue-500"
+                                    placeholder="Ingrese su usuario"
+                                />
+                            </div>
+                            <div className="mb-6">
+                                <label className="block text-sm font-medium mb-2">Contraseña</label>
+                                <input 
+                                    type="password" 
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    className="w-full bg-[#1e2139] border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:border-blue-500"
+                                    placeholder="Ingrese su contraseña"
+                                />
+                            </div>
+                            <div className="flex space-x-3">
+                                <button 
+                                    type="submit"
+                                    className="flex-1 bg-blue-600 hover:bg-blue-700 py-2 rounded-lg font-medium transition-colors"
+                                >
+                                    Iniciar Sesión
+                                </button>
+                                <button 
+                                    type="button"
+                                    onClick={onClose}
+                                    className="flex-1 bg-gray-600 hover:bg-gray-700 py-2 rounded-lg font-medium transition-colors"
+                                >
+                                    Cancelar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            );
+        };
+
+        // Componente principal
+        const App = () => {
+            const [showLogin, setShowLogin] = useState(true);
+
+            return (
+                <div className="min-h-screen bg-[#0f111a] text-white">
+                    {/* Barra de navegación superior */}
+                    <nav className="bg-[#13171f] px-6 py-3 flex items-center justify-between border-b border-gray-800">
+                        <div className="flex items-center">
+                            <i className="fas fa-coins text-yellow-500 text-xl mr-2"></i>
+                            <span className="text-xl font-bold">CryptoTrade Pro</span>
+                        </div>
+                        
+                        <div className="flex items-center space-x-6">
+                            <button className="hover:text-yellow-400 transition-colors">
+                                <i className="fas fa-home"></i>
+                            </button>
+                            <button className="hover:text-yellow-400 transition-colors">
+                                <i className="fas fa-chart-line"></i>
+                            </button>
+                            <button className="hover:text-yellow-400 transition-colors">
+                                <i className="fas fa-wallet"></i>
+                            </button>
+                            <button className="hover:text-yellow-400 transition-colors" onClick={() => setShowLogin(true)}>
+                                <i className="fas fa-cog"></i>
+                            </button>
+                        </div>
+                    </nav>
+                    
+                    <div className="flex">
+                        {/* Barra lateral izquierda */}
+                        <aside className="w-64 bg-[#13171f] min-h-screen p-4">
+                            <div className="mb-6">
+                                <h2 className="text-lg font-semibold mb-3">Opciones de Comercio</h2>
+                                <ul className="space-y-2">
+                                    <li className="py-2 px-3 bg-blue-900 rounded-lg flex items-center">
+                                        <i className="fas fa-exchange-alt mr-3"></i>
+                                        <span>Comprar/Vender</span>
+                                    </li>
+                                    <li className="py-2 px-3 hover:bg-gray-800 rounded-lg flex items-center">
+                                        <i className="fas fa-chart-bar mr-3"></i>
+                                        <span>Análisis de Mercado</span>
+                                    </li>
+                                    <li className="py-2 px-3 hover:bg-gray-800 rounded-lg flex items-center">
+                                        <i className="fas fa-clock mr-3"></i>
+                                        <span>Inversiones a Corto Plazo</span>
+                                    </li>
+                                    <li className="py-2 px-3 hover:bg-gray-800 rounded-lg flex items-center">
+                                        <i className="fas fa-hourglass-half mr-3"></i>
+                                        <span>Inversiones a Largo Plazo</span>
+                                    </li>
+                                </ul>
+                            </div>
+                            
+                            <div>
+                                <h2 className="text-lg font-semibold mb-3">Resumen de Portafolio</h2>
+                                <div className="space-y-3">
+                                    <div className="flex justify-between items-center">
+                                        <span>BTC Balance:</span>
+                                        <span className="font-medium">0.45 BTC</span>
+                                    </div>
+                                    <div className="flex justify-between items-center">
+                                        <span>ETH Balance:</span>
+                                        <span className="font-medium">12.34 ETH</span>
+                                    </div>
+                                    <div className="flex justify-between items-center">
+                                        <span>Valor Total:</span>
+                                        <span className="font-medium text-green-400">$45,234.56</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </aside>
+                        
+                        {/* Contenido principal */}
+                        <main className="flex-1 p-6">
+                            {/* Tarjetas de Criptomonedas con Gráficos */}
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                                <CryptoCard 
+                                    title="Bitcoin" 
+                                    symbol="BTC" 
+                                    price="42,356.78" 
+                                    change="+2.34%" 
+                                    chartData={[65, 68, 72, 70, 75, 73, 78, 82, 80, 85, 83, 88, 86, 90, 92, 95, 93, 97, 96, 100]} 
+                                    chartColor="#f59e0b"
+                                    bgColor="bitcoin-card"
+                                />
+                                <CryptoCard 
+                                    title="Ethereum" 
+                                    symbol="ETH" 
+                                    price="2,854.67" 
+                                    change="+1.87%" 
+                                    chartData={[58, 62, 65, 63, 68, 70, 73, 75, 72, 77, 79, 82, 80, 84, 86, 89, 87, 91, 93, 96]} 
+                                    chartColor="#6366f1"
+                                    bgColor="ethereum-card"
+                                />
+                                <CryptoCard 
+                                    title="Cardano" 
+                                    symbol="ADA" 
+                                    price="1.23" 
+                                    change="-0.54%" 
+                                    chartData={[75, 72, 70, 68, 65, 63, 60, 62, 65, 68, 70, 73, 75, 78, 80, 82, 85, 83, 86, 89]} 
+                                    chartColor="#ec4899"
+                                    bgColor="crypto-card"
+                                />
+                            </div>
+                            
+                            {/* Opciones de Inversión */}
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                                <InvestmentOption 
+                                    title="Inversiones a Corto Plazo" 
+                                    description="Realice inversiones rápidas con alto potencial de retorno dentro de días o semanas."
+                                    riskLevel="Alto Riesgo"
+                                    features={[
+                                        { name: "Bitcoin Apalancado", apy: "+15.2%" },
+                                        { name: "Staking de Ethereum", apy: "+8.7%" },
+                                        { name: "Comercio de Altcoins", apy: "+22.4%" }
+                                    ]}
+                                />
+                                <InvestmentOption 
+                                    title="Inversiones a Largo Plazo" 
+                                    description="Construya riqueza gradualmente con estrategias de inversión estables."
+                                    riskLevel="Bajo Riesgo"
+                                    features={[
+                                        { name: "Fondo de Bitcoin", apy: "+8.5%" },
+                                        { name: "Plan de Crecimiento de Ethereum", apy: "+6.3%" },
+                                        { name: "Portafolio Diversificado", apy: "+12.1%" }
+                                    ]}
+                                />
+                            </div>
+                            
+                            {/* Noticias del Mercado */}
+                            <div className="bg-[#1a1f33] rounded-xl p-6">
+                                <h2 className="text-xl font-semibold mb-4">Últimas Noticias del Mercado</h2>
+                                <div className="space-y-4">
+                                    <NewsItem 
+                                        title="Bitcoin Supera los $42K mientras la Adopción Institucional Crece" 
+                                        time="Hace 2 horas"
+                                        borderColor="border-blue-500"
+                                    />
+                                    <NewsItem 
+                                        title="Actualización de Ethereum 2.0 Muestra Resultados Positivos" 
+                                        time="Hace 5 horas"
+                                        borderColor="border-green-500"
+                                    />
+                                    <NewsItem 
+                                        title="Actualizaciones Regulatorias Impactan Mercados de Altcoins" 
+                                        time="Hace 1 día"
+                                        borderColor="border-yellow-500"
+                                    />
+                                </div>
+                            </div>
+                        </main>
+                    </div>
+                    
+                    {/* Formulario de Inicio de Sesión */}
+                    {showLogin && <LoginForm onClose={() => setShowLogin(false)} />}
+                </div>
+            );
+        };
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
